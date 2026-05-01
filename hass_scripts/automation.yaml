@@ -1,0 +1,16 @@
+# === GBS Dashboard — Home Assistant Automation ===
+#
+# Add this block to your automations.yaml file (or create it via the UI).
+# It calls the rest_command defined in configuration.yaml every 5 minutes.
+
+- id: gbs_dashboard_post_data
+  alias: "GBS Dashboard — Post heat pump data"
+  description: "Send heat pump sensor data to GBS Dashboard every 5 minutes"
+  triggers:
+    - trigger: time_pattern
+      minutes: "/5"
+      hours: "*"
+  conditions: []
+  actions:
+    - action: rest_command.send_data_to_gbs
+  mode: single
