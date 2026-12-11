@@ -4,10 +4,18 @@
 # Replace the sensor entity IDs with your own (use Developer Tools > States to find them).
 # Replace the api_key with your device API key (hdp_...).
 # Remove any lines for sensors you don't have — null values are ignored by the backend.
+#
+# Templates:
+#   numbers:  {{ states('sensor.x') | float(none) | to_json }}
+#             -> the number, or null when the sensor is unavailable/unknown
+#   booleans: {{ {'on': true, 'off': false}.get(states('binary_sensor.x')) | to_json }}
+#             -> true / false, or null when the sensor is unavailable/unknown
+#
+# See ./examples for complete, brand-specific configurations.
 
 rest_command:
   send_data_to_gbs:
-    url: "https://gbs-dashboard-backend-production.up.railway.app/data/"
+    url: "https://api.app.gobesmart.io/data/"
     method: POST
     headers:
       Content-Type: application/json
@@ -15,29 +23,31 @@ rest_command:
       {
         "timestamp": "{{ now().isoformat() }}",
 
-        "indoor_temp": {{ states('sensor.YOUR_INDOOR_TEMP') | float(none) | default('null') }},
-        "indoor_setpoint": {{ states('sensor.YOUR_INDOOR_SETPOINT') | float(none) | default('null') }},
-        "outdoor_temp": {{ states('sensor.YOUR_OUTDOOR_TEMP') | float(none) | default('null') }},
-        "supply_temp": {{ states('sensor.YOUR_SUPPLY_TEMP') | float(none) | default('null') }},
-        "supply_setpoint": {{ states('sensor.YOUR_SUPPLY_SETPOINT') | float(none) | default('null') }},
-        "return_temp": {{ states('sensor.YOUR_RETURN_TEMP') | float(none) | default('null') }},
-        "flow_rate_lmin": {{ states('sensor.YOUR_FLOW_RATE') | float(none) | default('null') }},
-        "power_in_kW": {{ states('sensor.YOUR_POWER_INPUT') | float(none) | default('null') }},
-        "heat_out_kW": {{ states('sensor.YOUR_HEAT_OUTPUT') | float(none) | default('null') }},
-        "hot_water_temp": {{ states('sensor.YOUR_HOT_WATER_TEMP') | float(none) | default('null') }},
-        "hot_water_setpoint": {{ states('sensor.YOUR_HOT_WATER_SETPOINT') | float(none) | default('null') }},
-        "hot_water_flag": {{ states('binary_sensor.YOUR_HOT_WATER_MODE') | default('null') }},
-        "brine_in_temp": {{ states('sensor.YOUR_BRINE_IN_TEMP') | float(none) | default('null') }},
-        "brine_out_temp": {{ states('sensor.YOUR_BRINE_OUT_TEMP') | float(none) | default('null') }},
-        "brine_flow_rate": {{ states('sensor.YOUR_BRINE_FLOW_RATE') | float(none) | default('null') }},
-        "compressor_freq": {{ states('sensor.YOUR_COMPRESSOR_FREQ') | float(none) | default('null') }},
-        "liquid_line_temp": {{ states('sensor.YOUR_LIQUID_LINE_TEMP') | float(none) | default('null') }},
-        "suction_gas_temp": {{ states('sensor.YOUR_SUCTION_GAS_TEMP') | float(none) | default('null') }},
-        "condensor_out_temp": {{ states('sensor.YOUR_CONDENSOR_OUT_TEMP') | float(none) | default('null') }},
-        "total_energy_in_heating_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_IN_HEATING') | float(none) | default('null') }},
-        "total_energy_in_dhw_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_IN_DHW') | float(none) | default('null') }},
-        "total_energy_out_heating_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_HEATING') | float(none) | default('null') }},
-        "total_energy_out_dhw_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_DHW') | float(none) | default('null') }},
+        "indoor_temp": {{ states('sensor.YOUR_INDOOR_TEMP') | float(none) | to_json }},
+        "indoor_setpoint": {{ states('sensor.YOUR_INDOOR_SETPOINT') | float(none) | to_json }},
+        "outdoor_temp": {{ states('sensor.YOUR_OUTDOOR_TEMP') | float(none) | to_json }},
+        "supply_temp": {{ states('sensor.YOUR_SUPPLY_TEMP') | float(none) | to_json }},
+        "supply_setpoint": {{ states('sensor.YOUR_SUPPLY_SETPOINT') | float(none) | to_json }},
+        "return_temp": {{ states('sensor.YOUR_RETURN_TEMP') | float(none) | to_json }},
+        "flow_rate_lmin": {{ states('sensor.YOUR_FLOW_RATE') | float(none) | to_json }},
+        "power_in_kw": {{ states('sensor.YOUR_POWER_INPUT') | float(none) | to_json }},
+        "heat_out_kw": {{ states('sensor.YOUR_HEAT_OUTPUT') | float(none) | to_json }},
+        "hot_water_temp": {{ states('sensor.YOUR_HOT_WATER_TEMP') | float(none) | to_json }},
+        "hot_water_setpoint": {{ states('sensor.YOUR_HOT_WATER_SETPOINT') | float(none) | to_json }},
+        "hot_water_flag": {{ {'on': true, 'off': false}.get(states('binary_sensor.YOUR_HOT_WATER_MODE')) | to_json }},
+        "cooling_flag": {{ {'on': true, 'off': false}.get(states('binary_sensor.YOUR_COOLING_MODE')) | to_json }},
+        "brine_in_temp": {{ states('sensor.YOUR_BRINE_IN_TEMP') | float(none) | to_json }},
+        "brine_out_temp": {{ states('sensor.YOUR_BRINE_OUT_TEMP') | float(none) | to_json }},
+        "brine_flow_rate": {{ states('sensor.YOUR_BRINE_FLOW_RATE') | float(none) | to_json }},
+        "compressor_freq": {{ states('sensor.YOUR_COMPRESSOR_FREQ') | float(none) | to_json }},
+        "hot_gas_temp": {{ states('sensor.YOUR_HOT_GAS_TEMP') | float(none) | to_json }},
+        "liquid_line_temp": {{ states('sensor.YOUR_LIQUID_LINE_TEMP') | float(none) | to_json }},
+        "suction_gas_temp": {{ states('sensor.YOUR_SUCTION_GAS_TEMP') | float(none) | to_json }},
+        "condensor_out_temp": {{ states('sensor.YOUR_CONDENSOR_OUT_TEMP') | float(none) | to_json }},
+        "total_energy_in_heating_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_IN_HEATING') | float(none) | to_json }},
+        "total_energy_in_dhw_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_IN_DHW') | float(none) | to_json }},
+        "total_energy_out_heating_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_HEATING') | float(none) | to_json }},
+        "total_energy_out_dhw_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_DHW') | float(none) | to_json }},
 
         "api_key": "hdp_your_api_key_here"
       }

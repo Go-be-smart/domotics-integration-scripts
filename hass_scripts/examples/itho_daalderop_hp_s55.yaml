@@ -1,0 +1,100 @@
+# === GBS Dashboard — Example: Itho Daalderop HP-S 55 (air/water split) ===
+#
+# Example mapping for an Itho Daalderop HP-S 55 that is read out with the
+# ESPHome "Heatpump Reader and Controller" module by electropaultje:
+#   https://github.com/electropaultje/template-itho-daalderop-module
+#   https://github.com/electropaultje/heatpump-listener-ithodaalderop
+#
+# BEFORE YOU USE THIS:
+#   1. The entity IDs below are <device name>_<sensor name>, with the device
+#      named "Heatpump Controller - Itho Daalderop". Sensor names differ a bit
+#      between module firmware versions (e.g. "Supply voltage" vs "Outdoor
+#      voltage"), so check each one in Developer Tools > States and adjust.
+#   2. Replace the api_key with your own device API key (hdp_...).
+#   3. Add this block to configuration.yaml, together with ../automation.yaml.
+#
+# FLOW (needed for heat output and COP):
+#   The heat pump itself does not measure water flow, and without
+#   flow_rate_lmin the backend cannot calculate heat output or COP. Choose a
+#   source with flow_source in "Flow settings" in the payload below:
+#     - 'pump_speed' (default): ESTIMATE from the internal pump speed step
+#       (off/low/medium/high). The default l/min per step are assumptions, not
+#       measurements: "high" is the rated 5.5 kW at a 5 K temperature
+#       difference (5.5 / (4.19 x 5) x 60 = approx. 16 l/min), low and medium
+#       are scaled down from that. Real flow also depends on the radiators,
+#       valves and the three-way valve position, so heat output and COP on the
+#       dashboard are an approximation. Measure the flow once per step (e.g.
+#       with a clamp-on ultrasonic flow meter) and fill in pump_flow_lmin to
+#       improve it.
+#     - 'pulse_meter' (most accurate): connect a pulse flow meter to the flow
+#       input of the module and set "Flow sensor calibration" (pulses per
+#       litre). It shows up as "Pulse meter" in l/hr.
+#     - 'none': send no flow (no heat output or COP on the dashboard).
+#
+# Not sent:
+#   - indoor_temp: "Inside temperature" reads 0.0 °C when no room sensor is
+#     connected to the heat pump. If you have a room thermostat in Home
+#     Assistant, use that sensor instead.
+#   - "Heating cooling temperature" (Tc): a measured water temperature, not a
+#     setpoint, and there is no matching field.
+#   - Energy counters (total_energy_*_kwh): not available from this module.
+#   - Outdoor coil temperature, Low/High pressure, Fan speed, Expansion valve
+#     setting, Defrost, Internal auxiliary heater, pump states: no API field.
+
+rest_command:
+  send_data_to_gbs:
+    url: "https://api.app.gobesmart.io/data/"
+    method: POST
+    headers:
+      Content-Type: application/json
+    payload: >
+      {% set p = 'heatpump_controller_itho_daalderop_' %}
+      {% set volts = states('sensor.' ~ p ~ 'supply_voltage') | float(none) %}
+      {% set amps = states('sensor.' ~ p ~ 'running_current') | float(none) %}
+
+      {# --- Flow settings (see FLOW above) ---
+         flow_source: 'none', 'pulse_meter' or 'pump_speed'
+         pump_flow_lmin: flow in l/min per pump step, only used for
+         'pump_speed'. Raw pump values: 1000 = off, 500 = low, 250 = medium,
+         anything else = high. Defaults are ESTIMATES; replace with measured
+         values when you have them. #}
+      {% set flow_source = 'pump_speed' %}
+      {% set pump_flow_lmin = {'1000': 0, '500': 10, '250': 13, 'high': 16} %}
+
+      {% set pulse_lh = states('sensor.' ~ p ~ 'pulse_meter') | float(none) %}
+      {% set pump_raw = states('sensor.' ~ p ~ 'internal_pump_speed_state') | int(none) %}
+      {% if flow_source == 'pulse_meter' and pulse_lh is not none %}
+        {% set flow = (pulse_lh / 60) | round(1) %}
+      {% elif flow_source == 'pump_speed' and pump_raw is not none %}
+        {% set flow = pump_flow_lmin.get(pump_raw | string, pump_flow_lmin['high']) %}
+      {% else %}
+        {% set flow = none %}
+      {% endif %}
+      {
+        "timestamp": "{{ now().isoformat() }}",
+
+        {# --- Water side --- #}
+        "outdoor_temp":       {{ states('sensor.' ~ p ~ 'ambient_temperature') | float(none) | to_json }},
+        "supply_temp":        {{ states('sensor.' ~ p ~ 'heat_exchanger_water_outlet_temperature') | float(none) | to_json }},
+        "return_temp":        {{ states('sensor.' ~ p ~ 'heat_exchanger_water_inlet_temperature') | float(none) | to_json }},
+        "hot_water_temp":     {{ states('sensor.' ~ p ~ 'domestic_hot_water_temperature') | float(none) | to_json }},
+
+        {# Three-way valve: on = heating ("Verwarming"), off = hot water ("Tapwater") #}
+        "hot_water_flag":     {{ {'on': false, 'off': true}.get(states('binary_sensor.' ~ p ~ 'three_way_valve_state')) | to_json }},
+
+        "flow_rate_lmin":     {{ flow | to_json }},
+
+        {# --- Refrigerant side --- #}
+        "compressor_freq":    {{ states('sensor.' ~ p ~ 'compressor_working_speed') | float(none) | to_json }},
+        "hot_gas_temp":       {{ states('sensor.' ~ p ~ 'discharge_temperature') | float(none) | to_json }},
+        "suction_gas_temp":   {{ states('sensor.' ~ p ~ 'suction_temperature') | float(none) | to_json }},
+        "condensor_out_temp": {{ states('sensor.' ~ p ~ 'indoor_coil_temperature') | float(none) | to_json }},
+
+        {# --- Electrical power (estimate) ---
+           Outdoor unit voltage x current. This ignores the power factor and the
+           indoor unit / circulation pump, so it is an approximation. If you have a
+           kWh meter or smart plug on the heat pump group, use that sensor instead. #}
+        "power_in_kw":        {{ ((volts * amps / 1000) | round(3) if volts is not none and amps is not none else none) | to_json }},
+
+        "api_key": "hdp_your_api_key_here"
+      }

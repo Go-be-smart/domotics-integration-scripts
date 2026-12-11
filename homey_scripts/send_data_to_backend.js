@@ -29,10 +29,12 @@ const heatOut           = getVal('Heatpump HP1',        'measure_power.heat_outp
 const hotWaterTemp      = getVal('Heatpump HP1',        'measure_temperature.hot_water');
 const hotWaterSetpoint  = getVal('Heatpump HP1',        'target_temperature.hot_water');
 const hotWaterFlag      = getVal('Heatpump HP1',        'hot_water_mode');      // boolean: true when in DHW mode
+const coolingFlag       = getVal('Heatpump HP1',        'cooling_mode');        // boolean: true when in cooling mode
 const brineInTemp       = getVal('Heatpump HP1',        'measure_temperature.brine_in');
 const brineOutTemp      = getVal('Heatpump HP1',        'measure_temperature.brine_out');
 const brineFlowRate     = getVal('Heatpump HP1',        'measure_flow.brine');
 const compressorFreq    = getVal('Heatpump HP1',        'measure_frequency.compressor');
+const hotGasTemp        = getVal('Heatpump HP1',        'measure_temperature.hot_gas');    // compressor discharge
 const liquidLineTemp    = getVal('Heatpump HP1',        'measure_temperature.liquid_line');
 const suctionGasTemp    = getVal('Heatpump HP1',        'measure_temperature.suction_gas');
 const condensorOutTemp  = getVal('Heatpump HP1',        'measure_temperature.condensor_out');
@@ -51,15 +53,17 @@ const payload = {
   supply_setpoint:    supplySetpoint,
   return_temp:        returnTemp,
   flow_rate_lmin:     flowRate,
-  power_in_kW:        powerIn,
-  heat_out_kW:        heatOut,
+  power_in_kw:        powerIn,
+  heat_out_kw:        heatOut,
   hot_water_temp:     hotWaterTemp,
   hot_water_setpoint: hotWaterSetpoint,
   hot_water_flag:     hotWaterFlag,
+  cooling_flag:       coolingFlag,
   brine_in_temp:      brineInTemp,
   brine_out_temp:     brineOutTemp,
   brine_flow_rate:    brineFlowRate,
   compressor_freq:    compressorFreq,
+  hot_gas_temp:       hotGasTemp,
   liquid_line_temp:   liquidLineTemp,
   suction_gas_temp:   suctionGasTemp,
   condensor_out_temp: condensorOutTemp,
@@ -72,7 +76,7 @@ const payload = {
 
 console.log('Posting:', JSON.stringify(payload));
 
-const response = await fetch('https://gbs-dashboard-backend-production.up.railway.app/data/', {
+const response = await fetch('https://api.app.gobesmart.io/data/', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(payload)

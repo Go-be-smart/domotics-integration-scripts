@@ -103,15 +103,17 @@ The flow will now run your script every 5 minutes, posting sensor data to the GB
 | `supply_setpoint`    | Target supply water temperature                | `target_temperature.water_out`           |
 | `return_temp`        | Water temperature returning to heat pump       | `measure_temperature.water_in`           |
 | `flow_rate_lmin`     | Water flow rate in L/min                       | `measure_flow`                           |
-| `power_in_kW`        | Electrical power consumed (kW)                 | `measure_power`                          |
-| `heat_out_kW`        | Thermal power output (kW)                      | `measure_power.heat_output`              |
+| `power_in_kw`        | Electrical power consumed (kW)                 | `measure_power`                          |
+| `heat_out_kw`        | Thermal power output (kW)                      | `measure_power.heat_output`              |
 | `hot_water_temp`     | Domestic hot water tank temperature            | `measure_temperature.hot_water`          |
 | `hot_water_setpoint` | Target hot water temperature                   | `target_temperature.hot_water`           |
 | `hot_water_flag`     | True when heat pump is in DHW mode             | `hot_water_mode` (boolean)               |
+| `cooling_flag`       | True when heat pump is in cooling mode         | `cooling_mode` (boolean)                 |
 | `brine_in_temp`      | Brine/ground loop inlet temperature            | `measure_temperature.brine_in`           |
 | `brine_out_temp`     | Brine/ground loop outlet temperature           | `measure_temperature.brine_out`          |
 | `brine_flow_rate`    | Brine circuit flow rate                        | `measure_flow.brine`                     |
 | `compressor_freq`    | Compressor frequency (Hz)                      | `measure_frequency.compressor`           |
+| `hot_gas_temp`       | Refrigerant hot gas (discharge) temperature    | `measure_temperature.hot_gas`            |
 | `liquid_line_temp`   | Refrigerant liquid line temperature            | `measure_temperature.liquid_line`        |
 | `suction_gas_temp`   | Refrigerant suction gas temperature            | `measure_temperature.suction_gas`        |
 | `condensor_out_temp` | Refrigerant condenser outlet temperature       | `measure_temperature.condensor_out`      |
