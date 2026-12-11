@@ -1,9 +1,12 @@
-# === GBS Dashboard — Home Assistant REST Command ===
+# === go be smart — Home Assistant package ===
 #
-# Add this block to your configuration.yaml file.
-# Replace the sensor entity IDs with your own (use Developer Tools > States to find them).
-# Replace the api_key with your device API key (hdp_...).
-# Remove any lines for sensors you don't have — null values are ignored by the backend.
+# Save this file as /config/packages/gobesmart.yaml (see ../README.md).
+# It contains the REST command and the automation that sends data every 5 minutes.
+#
+#   1. Replace the sensor entity IDs with your own (Developer Tools > States).
+#   2. Remove any lines for sensors you don't have — null values are ignored by the backend.
+#   3. Put your device API key in secrets.yaml:   gbs_api_key: hdp_...
+#      The key is passed in by the automation and never appears in this file.
 #
 # Templates:
 #   numbers:  {{ states('sensor.x') | float(none) | to_json }}
@@ -49,5 +52,18 @@ rest_command:
         "total_energy_out_heating_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_HEATING') | float(none) | to_json }},
         "total_energy_out_dhw_kwh": {{ states('sensor.YOUR_TOTAL_ENERGY_OUT_DHW') | float(none) | to_json }},
 
-        "api_key": "hdp_your_api_key_here"
+        "api_key": "{{ api_key }}"
       }
+
+automation:
+  - id: gbs_post_heat_pump_data
+    alias: "go be smart — post heat pump data"
+    description: "Send heat pump sensor data to go be smart every 5 minutes"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.send_data_to_gbs
+        data:
+          api_key: !secret gbs_api_key
+    mode: single

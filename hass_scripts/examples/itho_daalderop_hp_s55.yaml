@@ -1,4 +1,4 @@
-# === GBS Dashboard — Example: Itho Daalderop HP-S 55 (air/water split) ===
+# === go be smart — Home Assistant package example: Itho Daalderop HP-S 55 (air/water split) ===
 #
 # Example mapping for an Itho Daalderop HP-S 55 that is read out with the
 # ESPHome "Heatpump Reader and Controller" module by electropaultje:
@@ -10,8 +10,9 @@
 #      named "Heatpump Controller - Itho Daalderop". Sensor names differ a bit
 #      between module firmware versions (e.g. "Supply voltage" vs "Outdoor
 #      voltage"), so check each one in Developer Tools > States and adjust.
-#   2. Replace the api_key with your own device API key (hdp_...).
-#   3. Add this block to configuration.yaml, together with ../automation.yaml.
+#   2. Put your device API key in secrets.yaml:   gbs_api_key: hdp_...
+#   3. Save this file as /config/packages/gobesmart.yaml and restart Home
+#      Assistant (see ../README.md).
 #
 # FLOW (needed for heat output and COP):
 #   The heat pump itself does not measure water flow, and without
@@ -96,5 +97,18 @@ rest_command:
            kWh meter or smart plug on the heat pump group, use that sensor instead. #}
         "power_in_kw":        {{ ((volts * amps / 1000) | round(3) if volts is not none and amps is not none else none) | to_json }},
 
-        "api_key": "hdp_your_api_key_here"
+        "api_key": "{{ api_key }}"
       }
+
+automation:
+  - id: gbs_post_heat_pump_data
+    alias: "go be smart — post heat pump data"
+    description: "Send heat pump sensor data to go be smart every 5 minutes"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.send_data_to_gbs
+        data:
+          api_key: !secret gbs_api_key
+    mode: single

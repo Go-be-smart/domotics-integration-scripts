@@ -1,11 +1,11 @@
-# Sending Heat Pump Data from Home Assistant to GBS Dashboard
+# Sending Heat Pump Data from Home Assistant to go be smart
 
-This guide walks you through setting up automatic data posting from your Home Assistant heat pump sensors to the GBS Dashboard backend.
+This guide walks you through setting up automatic data posting from your Home Assistant heat pump sensors to the go be smart dashboard. Everything lives in one Home Assistant *package* file, and your API key is kept in `secrets.yaml`.
 
 ## Prerequisites
 
 - A running Home Assistant instance with heat pump sensors already integrated
-- A GBS Dashboard account with a device API key (`hdp_...`)
+- A go be smart account with a device API key (`hdp_...`)
 
 ---
 
@@ -21,17 +21,43 @@ You can also browse **Settings** → **Devices & Services** → click your heat 
 
 ---
 
-## Step 2: Add the REST Command to configuration.yaml
+## Step 2: Store Your API Key in secrets.yaml
 
-1. Open your `configuration.yaml` file (usually in `/config/configuration.yaml`)
-2. Copy the contents of `configuration.yaml` from this folder and paste it into your file
+Open `/config/secrets.yaml` (create it if it doesn't exist) and add your device API key:
+
+```yaml
+gbs_api_key: hdp_your_api_key_here
+```
+
+The key is only stored here. The package passes it to the REST command, so it never appears in your configuration files or in screenshots of them.
+
+---
+
+## Step 3: Enable Packages
+
+A package is a YAML file that groups the REST command and the automation in one place. In `/config/configuration.yaml`, add:
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages
+```
+
+If your `configuration.yaml` already has a `homeassistant:` block, add only the `packages:` line inside that block. A second `homeassistant:` key would silently override the first one.
+
+---
+
+## Step 4: Add the go be smart Package
+
+1. Create the folder `/config/packages/` (next to `configuration.yaml`)
+2. Copy [`packages/gobesmart.yaml`](packages/gobesmart.yaml) from this repo to `/config/packages/gobesmart.yaml`, or start from one of the [brand examples](#brand-examples)
 3. Replace the `sensor.YOUR_*` entity IDs with the ones you found in Step 1
-4. Replace the `api_key` value with your device's API key
-5. **Remove any lines for sensors you don't have** — the backend ignores `null` values and computes what it can from the available data
+4. **Remove any lines for sensors you don't have.** The backend ignores `null` values and computes what it can from the available data
+
+Don't put the API key in this file. It comes from `secrets.yaml` via the automation at the bottom of the package.
 
 ### Minimal example
 
-If you only have basic sensors (indoor temp, outdoor temp, supply/return temps, and power), your REST command might look like this:
+If you only have basic sensors (indoor temp, outdoor temp, supply/return temps and power), your package might look like this:
 
 ```yaml
 rest_command:
@@ -48,13 +74,23 @@ rest_command:
         "supply_temp": {{ states('sensor.heatpump_hp1_temperature_water_out') | float(none) | to_json }},
         "return_temp": {{ states('sensor.heatpump_hp1_temperature_water_in') | float(none) | to_json }},
         "power_in_kw": {{ states('sensor.heatpump_power_input_kw') | float(none) | to_json }},
-        "api_key": "hdp_your_api_key_here"
+        "api_key": "{{ api_key }}"
       }
+
+automation:
+  - id: gbs_post_heat_pump_data
+    alias: "go be smart — post heat pump data"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.send_data_to_gbs
+        data:
+          api_key: !secret gbs_api_key
+    mode: single
 ```
 
 ### Template filters explained
-
-The template `{{ states('sensor.x') | float(none) | to_json }}` works as follows:
 
 The template `{{ states('sensor.x') | float(none) | to_json }}` works as follows:
 
@@ -72,11 +108,11 @@ For on/off sensors (`binary_sensor.*`) use:
 
 This outputs `true`, `false` or `null`.
 
-These templates make sure an unavailable sensor sends `null` instead of producing invalid JSON, which would make the whole request fail.
+These templates make sure an unavailable sensor sends `null` instead of producing invalid JSON, which would make the whole request fail. Don't put quotes around them: `"{{ states('sensor.x') }}"` sends the text `"unavailable"` when a sensor drops out, and the backend then rejects the whole request.
 
 ### Brand examples
 
-Complete, ready-to-adapt configurations for specific heat pumps are in [`examples/`](examples/):
+Complete, ready-to-adapt packages for specific heat pumps are in [`examples/`](examples/):
 
 | Brand / model | Read out with | File |
 |---|---|---|
@@ -84,30 +120,33 @@ Complete, ready-to-adapt configurations for specific heat pumps are in [`example
 
 ---
 
-## Step 3: Add the Automation to automations.yaml
+## Step 5: Restart and Test
 
-1. Open your `automations.yaml` file
-2. Copy the contents of `automation.yaml` from this folder and paste it in
-3. Save the file
+1. Go to **Developer Tools** → **YAML** → **Check configuration**, and fix any errors it reports
+2. **Restart Home Assistant** (**Settings** → ⋮ → **Restart Home Assistant**). The first time you enable packages a full restart is required; reloading YAML is not enough. After later changes to the package, reloading **REST commands** and **Automations** under **Developer Tools** → **YAML** is enough
+3. To test immediately: go to **Developer Tools** → **Actions**, choose `rest_command.send_data_to_gbs`, switch to YAML mode and run:
+   ```yaml
+   action: rest_command.send_data_to_gbs
+   data:
+     api_key: hdp_your_api_key_here
+   ```
+   (The UI editor does not support `!secret`, so for this one-off test type the key in directly. It is not saved.)
+   Or open the automation **go be smart — post heat pump data** under **Settings** → **Automations & Scenes** and click **Run actions**
+4. Check the go be smart dashboard to verify the data appears
 
-Alternatively, you can create this automation via the Home Assistant UI:
+### Troubleshooting
 
-1. Go to **Settings** → **Automations & Scenes** → **Create Automation**
-2. **Trigger**: Time pattern — set minutes to `/5` and hours to `*`
-3. **Action**: Call service → `rest_command.send_data_to_gbs`
-4. Save the automation
+| Problem | Cause and fix |
+|---|---|
+| `Action rest_command.send_data_to_gbs does not exist` | The package was not loaded. Restart Home Assistant fully, check that the file is at `/config/packages/gobesmart.yaml`, and run **Check configuration** |
+| `Integration 'rest_command' has duplicate key` | You still have an old `rest_command:` block with the same name in `configuration.yaml`. Remove it |
+| `Secret gbs_api_key not defined` | The name in `secrets.yaml` doesn't match. It must be exactly `gbs_api_key` |
+| `unknown scalar tag !secret` | You pasted the automation into the UI editor. Keep the automation in the package file; the UI can't handle `!secret` |
+| `No device found with the provided API key` (404) | The API key in `secrets.yaml` is wrong. Keys start with `hdp_` |
 
----
+The automation from the package shows up in the UI as read-only. That is expected: edit it in the package file.
 
-## Step 4: Reload and Test
-
-1. Go to **Developer Tools** → **YAML** → click **REST commands** to reload the REST command
-2. Also click **Automations** to reload the automation
-3. To test immediately: go to **Developer Tools** → **Services**
-4. Search for `rest_command.send_data_to_gbs` and click **Call Service**
-5. Check the GBS Dashboard to verify the data appears
-
-If something goes wrong, check **Settings** → **System** → **Logs** for error messages.
+For other errors, check **Settings** → **System** → **Logs**.
 
 ---
 
