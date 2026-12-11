@@ -6,10 +6,15 @@
 #   https://github.com/electropaultje/heatpump-listener-ithodaalderop
 #
 # BEFORE YOU USE THIS:
-#   1. The entity IDs below are <device name>_<sensor name>, with the device
-#      named "Heatpump Controller - Itho Daalderop". Sensor names differ a bit
-#      between module firmware versions (e.g. "Supply voltage" vs "Outdoor
-#      voltage"), so check each one in Developer Tools > States and adjust.
+#   Step-by-step guide, including a template to check all values:
+#   itho_daalderop_hp_s55.md (next to this file)
+#
+#   1. Set the entity ID prefix in the first line of the payload
+#      ({% set p = '...' %}). It is <device name>_, e.g.
+#      heatpump_controller_itho_daalderop_, and Home Assistant may put the
+#      area name in front of it (e.g. attic_heatpump_controller_...).
+#      Sensor names also differ a bit between module firmware versions
+#      (e.g. "Supply voltage" vs "Outdoor voltage").
 #   2. Put your device API key in secrets.yaml:   gbs_api_key: hdp_...
 #   3. Save this file as /config/packages/gobesmart.yaml and restart Home
 #      Assistant (see ../README.md).

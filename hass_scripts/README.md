@@ -114,9 +114,9 @@ These templates make sure an unavailable sensor sends `null` instead of producin
 
 Complete, ready-to-adapt packages for specific heat pumps are in [`examples/`](examples/):
 
-| Brand / model | Read out with | File |
-|---|---|---|
-| Itho Daalderop HP-S 55 (air/water) | [Heatpump Reader and Controller](https://github.com/electropaultje/template-itho-daalderop-module) (ESPHome) | [`examples/itho_daalderop_hp_s55.yaml`](examples/itho_daalderop_hp_s55.yaml) |
+| Brand / model | Read out with | Package | Guide |
+|---|---|---|---|
+| Itho Daalderop HP-S 55 (air/water) | [Heatpump Reader and Controller](https://github.com/electropaultje/template-itho-daalderop-module) (ESPHome) | [`itho_daalderop_hp_s55.yaml`](examples/itho_daalderop_hp_s55.yaml) | [`itho_daalderop_hp_s55.md`](examples/itho_daalderop_hp_s55.md) |
 
 ---
 
