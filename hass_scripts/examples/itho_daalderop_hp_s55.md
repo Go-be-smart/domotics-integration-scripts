@@ -7,7 +7,7 @@ Step-by-step guide for sending data from an Itho Daalderop HP-S 55 air/water hea
 - The heat pump is read out with the ESPHome **Heatpump Reader and Controller** module by electropaultje ([template-itho-daalderop-module](https://github.com/electropaultje/template-itho-daalderop-module) / [heatpump-listener-ithodaalderop](https://github.com/electropaultje/heatpump-listener-ithodaalderop)), and its sensors are visible in Home Assistant
 - A go be smart device API key (`hdp_...`)
 
-> The [itho_amber](https://github.com/remmob/itho_amber) integration is for the Itho Amber, not the HP-S, and uses different sensor names. This example does not work with it as-is.
+> The [itho_amber](https://github.com/remmob/itho_amber) integration is for the Itho Amber, not the HP-S, and uses different sensor names. This example does not work with it as-is. For an Itho Daalderop WPU (ground/water source), see [`itho_daalderop_wpu_5g.md`](itho_daalderop_wpu_5g.md).
 
 ---
 

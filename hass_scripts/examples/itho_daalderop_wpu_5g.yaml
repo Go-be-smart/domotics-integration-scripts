@@ -1,0 +1,124 @@
+# === go be smart — Home Assistant package example: Itho Daalderop WPU 5G (ground/water source) ===
+#
+# Example mapping for an Itho Daalderop WPU 4G/5G (e.g. WPU 65i-5G, 6.3 kW at
+# W10/W35) that is read out with the NRG Watch non-CVE wifi module
+# (Itho WiFi add-on, firmware by Arjen Hiemstra):
+#   https://www.nrgwatch.nl/products/itho-non-cve-wifi-module
+#   https://github.com/arjenhiemstra/ithowifi/wiki/Itho-WPU-Heat-pump-support
+# The WPU 6G is NOT supported by the module.
+#
+# BEFORE YOU USE THIS:
+#   Step-by-step guide, including a template to check all values:
+#   itho_daalderop_wpu_5g.md (next to this file)
+#
+#   1. The module must publish to MQTT on the topic itho/ithostatus (MQTT base
+#      topic "itho"). If you changed the base topic, change both topics in the
+#      mqtt: sensor below.
+#   2. Put your device API key in secrets.yaml:   gbs_api_key: hdp_...
+#   3. Save this file as /config/packages/gobesmart.yaml and restart Home
+#      Assistant (see ../README.md).
+#
+# HOW IT WORKS:
+#   The module's own Home Assistant discovery does not cover the WPU, so this
+#   package creates one MQTT sensor, sensor.itho_wpu_status, that holds the
+#   complete status message from the module as attributes. The payload reads
+#   the values from those attributes. Each value is looked up by its full label
+#   (e.g. "CV supply temp (°C)") and, if that is missing, by its normalized key
+#   (e.g. "cv-supply-temp_c"), so it works with "Normalize keys" on or off.
+#   If the module stops publishing for 10 minutes the sensor becomes
+#   unavailable and all fields are sent as null instead of stale values.
+#
+# POWER (estimate):
+#   The WPU has no power meter. power_in_kw is estimated from the compressor
+#   and electric element currents: voltage x (compressor current x power
+#   factor + element current) / 1000. Circulation and well pumps are not
+#   included. Settings are at the top of the payload. If you have a kWh meter
+#   or smart plug on the heat pump group, use that sensor instead.
+#
+# Not sent:
+#   - compressor_freq: the WPU 5G has an on/off compressor, no frequency.
+#   - brine_flow_rate: only a source pump flow setpoint is available.
+#   - Pressures, valve and pump percentages, run hours/starts, error bytes,
+#     cooling energy: no API field.
+
+mqtt:
+  sensor:
+    - name: "Itho WPU status"
+      unique_id: gbs_itho_wpu_status
+      state_topic: "itho/ithostatus"
+      value_template: "{{ value_json.get('Status', value_json.get('status', 'unknown')) }}"
+      json_attributes_topic: "itho/ithostatus"
+      expire_after: 600
+
+rest_command:
+  send_data_to_gbs:
+    url: "https://api.app.gobesmart.io/data/"
+    method: POST
+    headers:
+      Content-Type: application/json
+    payload: >
+      {% set e = 'sensor.itho_wpu_status' %}
+      {% set a = states[e].attributes if states[e] is not none and states(e) not in ['unavailable', 'unknown'] else {} %}
+
+      {# --- Power estimate settings (see POWER above) --- #}
+      {% set voltage = 230 %}
+      {% set compressor_pf = 0.9 %}
+
+      {% set status = a.get('Status', a.get('status')) | int(none) %}
+      {% set free_cooling = a.get('Free cooling mode active', a.get('free-cooling-mode-active')) | int(none) %}
+      {% set flow_lh = a.get('Flow sensor (lt_hr)', a.get('flow-sensor_lthr')) | float(none) %}
+      {% set i_comp = a.get('Compressor current (A)', a.get('current-compressor_a')) | float(none) %}
+      {% set i_elem = a.get('Current e-element (A)', a.get('current-e-element_a')) | float(0) %}
+      {% set room = a.get('Room temp (°C)', a.get('room-temp_c')) | float(none) %}
+      {% set room_sp = a.get('Requested room temp (°C)', a.get('requested-roomemp_c')) | float(none) %}
+      {% set e_heat = a.get('E-consumption during heating (kWh)', a.get('e-consumption-during-heating_kwh')) | float(none) %}
+      {% set e_dhw = a.get('E-consumption during DHW (kWh)', a.get('e-consumption-during-dhw_kwh')) | float(none) %}
+      {
+        "timestamp": "{{ now().isoformat() }}",
+
+        {# --- Water side (heating circuit and tank) --- #}
+        "outdoor_temp":       {{ a.get('Outside temp (°C)', a.get('outside-temp_c')) | float(none) | to_json }},
+        "supply_temp":        {{ a.get('CV supply temp (°C)', a.get('cv-supply-temp_c')) | float(none) | to_json }},
+        "return_temp":        {{ a.get('CV return temp (°C)', a.get('cv-return-temp_c')) | float(none) | to_json }},
+        "hot_water_temp":     {{ a.get('Boiler temp up (°C)', a.get('boilertemp-up_c')) | float(none) | to_json }},
+        "flow_rate_lmin":     {{ ((flow_lh / 60) | round(1) if flow_lh is not none else none) | to_json }},
+
+        {# Room temperature and setpoint come from an OpenTherm thermostat; 0 means none connected #}
+        "indoor_temp":        {{ (room if room else none) | to_json }},
+        "indoor_setpoint":    {{ (room_sp if room_sp else none) | to_json }},
+
+        {# Status: 0 init, 1 off, 2 heating (CV), 3 hot water (boiler), 4 cooling, 5 venting #}
+        "hot_water_flag":     {{ ((status == 3) if status is not none else none) | to_json }},
+        "cooling_flag":       {{ ((status == 4 or free_cooling == 1) if status is not none else none) | to_json }},
+
+        {# --- Source side (ground/water loop) --- #}
+        "brine_in_temp":      {{ a.get('Temp from source (°C)', a.get('temp-from-source_c')) | float(none) | to_json }},
+        "brine_out_temp":     {{ a.get('Temp to source (°C)', a.get('temp-to-source_c')) | float(none) | to_json }},
+
+        {# --- Refrigerant side --- #}
+        "hot_gas_temp":       {{ a.get('Compressed gas temp (°C)', a.get('compressed-gas-temp_c')) | float(none) | to_json }},
+        "suction_gas_temp":   {{ a.get('Suction gas temp (°C)', a.get('suction-gas-temp_c')) | float(none) | to_json }},
+        "liquid_line_temp":   {{ a.get('Liquid temp (°C)', a.get('liquid-temp_c')) | float(none) | to_json }},
+
+        {# --- Electrical power (estimate, see POWER above) --- #}
+        "power_in_kw":        {{ ((voltage * (i_comp * compressor_pf + i_elem) / 1000) | round(3) if i_comp is not none else none) | to_json }},
+
+        {# --- Energy counters (electricity in). 0 means not available on this unit #}
+        "total_energy_in_heating_kwh": {{ (e_heat if e_heat else none) | to_json }},
+        "total_energy_in_dhw_kwh":     {{ (e_dhw if e_dhw else none) | to_json }},
+
+        "api_key": "{{ api_key }}"
+      }
+
+automation:
+  - id: gbs_post_heat_pump_data
+    alias: "go be smart — post heat pump data"
+    description: "Send heat pump sensor data to go be smart every 5 minutes"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.send_data_to_gbs
+        data:
+          api_key: !secret gbs_api_key
+    mode: single
