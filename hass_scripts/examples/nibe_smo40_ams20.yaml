@@ -1,0 +1,106 @@
+# === go be smart — Home Assistant package example: NIBE SMO 40 + AMS 20 (air/water) ===
+#
+# Example mapping for a NIBE SMO 40 control module with an AMS 20 outdoor unit
+# (e.g. AMS 20-6, also works for AMS 10 / F2040 / S2125 outdoor units on an
+# SMO 40), read out with an ESP running nibegw and the Home Assistant
+# "Nibe Heat Pump" integration (nibe_heatpump, connection type "NibeGW").
+#
+# BEFORE YOU USE THIS:
+#   Step-by-step guide, register list and an example without Home Assistant:
+#   nibe_smo40_ams20.md (next to this file)
+#
+#   1. Check every entity ID below in Developer Tools > States. The integration
+#      names entities after the register, e.g. register 40004 becomes
+#      sensor.bt1_outdoor_temperature_40004. Many registers are disabled by
+#      default: enable them under Settings > Devices & Services > Nibe Heat Pump
+#      > Entities.
+#   2. Fill in the sensor.YOUR_* entities (kWh meter) or remove those lines.
+#   3. Put your device API key in secrets.yaml:   gbs_api_key: hdp_...
+#   4. Save this file as /config/packages/gobesmart.yaml and restart Home
+#      Assistant (see ../README.md).
+#
+# SUPPLY / RETURN / FLOW:
+#   supply_temp, return_temp and flow_rate_lmin are used together to calculate
+#   the heat output. They must belong to the SAME circuit. This package uses
+#   the heat pump circuit (EB101-BT12 condenser out and EB101-BT3 return).
+#   The SMO 40 has no flow sensor: if you know the flow of the charge pump
+#   (GP12), set fixed_flow_lmin at the top of the payload. It is only sent
+#   while the compressor runs. See the guide for buffer tank setups.
+#
+# POWER:
+#   The SMO 40 does not measure electrical power. Use a kWh meter or smart plug
+#   on the heat pump group (sensor.YOUR_*). If the kWh meter is connected to
+#   the SMO 40 pulse input, use register 40997 for the energy counter instead.
+#
+# Not sent:
+#   - Hot water fields: not used in setups with a separate hot water boiler.
+#     If the SMO 40 does make hot water, see the guide.
+#   - Brine fields: air/water heat pump, no brine circuit.
+#   - Pressures, defrost status, degree minutes, run hours, alarms: no API field.
+
+rest_command:
+  send_data_to_gbs:
+    url: "https://api.app.gobesmart.io/data/"
+    method: POST
+    headers:
+      Content-Type: application/json
+    payload: >
+      {# --- Flow of the heat pump circuit (GP12) in l/min, or none if unknown.
+             1 m3/h = 16.67 l/min, e.g. 0.9 m3/h -> 15.0 --- #}
+      {% set fixed_flow_lmin = none %}
+
+      {% set freq = states('sensor.eb101_ep14_actual_cpr_frequency_outdoor_unit_44701') | float(none) %}
+      {% set prio = states('sensor.prio_43086') | lower %}
+      {% set room = states('sensor.bt50_room_temp_s1_40033') | float(none) %}
+      {% set flow = none if fixed_flow_lmin is none or freq is none else (fixed_flow_lmin if freq > 0 else 0) %}
+      {
+        "timestamp": "{{ now().isoformat() }}",
+
+        {# --- Temperatures --- #}
+        "outdoor_temp":       {{ states('sensor.bt1_outdoor_temperature_40004') | float(none) | to_json }},
+        "supply_temp":        {{ states('sensor.eb101_ep14_bt12_condensor_out_44058') | float(none) | to_json }},
+        "return_temp":        {{ states('sensor.eb101_ep14_bt3_return_temp_44055') | float(none) | to_json }},
+        "supply_setpoint":    {{ states('sensor.calc_supply_s1_43009') | float(none) | to_json }},
+
+        {# Room sensor (BT50) is optional; without it the SMO 40 reports an
+           implausible value, which is sent as null #}
+        "indoor_temp":        {{ (room if room is not none and -10 < room < 50 else none) | to_json }},
+        "indoor_setpoint":    {{ states('number.room_sensor_setpoint_s1_47398') | float(none) | to_json }},
+
+        {# --- Flow (see SUPPLY / RETURN / FLOW above) --- #}
+        "flow_rate_lmin":     {{ flow | to_json }},
+
+        {# --- Operating mode: Prio 43086 (Off, Hot Water, Heat, Pool, Transfer, Cooling) --- #}
+        "hot_water_flag":     {{ ((prio in ['hot water', '20']) if prio not in ['unavailable', 'unknown'] else none) | to_json }},
+        "cooling_flag":       {{ ((prio in ['cooling', '60']) if prio not in ['unavailable', 'unknown'] else none) | to_json }},
+
+        {# --- Outdoor unit (EB101 = first outdoor unit) --- #}
+        "compressor_freq":    {{ freq | to_json }},
+        "hot_gas_temp":       {{ states('sensor.eb101_ep14_bt14_hot_gas_temp_44059') | float(none) | to_json }},
+        "liquid_line_temp":   {{ states('sensor.eb101_ep14_bt15_liquid_line_44060') | float(none) | to_json }},
+        "suction_gas_temp":   {{ states('sensor.eb101_ep14_bt17_suction_44061') | float(none) | to_json }},
+        "condensor_out_temp": {{ states('sensor.eb101_ep14_bt12_condensor_out_44058') | float(none) | to_json }},
+
+        {# --- Electricity in: kWh meter on the heat pump group.
+               power_in_kw must be in kW; for a sensor in W see the guide --- #}
+        "power_in_kw":                 {{ states('sensor.YOUR_HEAT_PUMP_POWER_KW') | float(none) | to_json }},
+        "total_energy_in_heating_kwh": {{ states('sensor.YOUR_HEAT_PUMP_ENERGY_KWH') | float(none) | to_json }},
+
+        {# --- Heat out: NIBE's own heat meter (calculated by the SMO 40, not measured) --- #}
+        "total_energy_out_heating_kwh": {{ states('sensor.heat_meter_heat_cpr_ep14_44308') | float(none) | to_json }},
+
+        "api_key": "{{ api_key }}"
+      }
+
+automation:
+  - id: gbs_post_heat_pump_data
+    alias: "go be smart — post heat pump data"
+    description: "Send heat pump sensor data to go be smart every 5 minutes"
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    actions:
+      - action: rest_command.send_data_to_gbs
+        data:
+          api_key: !secret gbs_api_key
+    mode: single
