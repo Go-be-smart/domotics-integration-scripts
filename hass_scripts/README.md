@@ -117,6 +117,7 @@ Complete, ready-to-adapt packages for specific heat pumps are in [`examples/`](e
 | Brand / model | Read out with | Package | Guide |
 |---|---|---|---|
 | Itho Daalderop HP-S 55 (air/water) | [Heatpump Reader and Controller](https://github.com/electropaultje/template-itho-daalderop-module) (ESPHome) | [`itho_daalderop_hp_s55.yaml`](examples/itho_daalderop_hp_s55.yaml) | [`itho_daalderop_hp_s55.md`](examples/itho_daalderop_hp_s55.md) |
+| Itho Daalderop WPU 4G/5G, e.g. WPU 65i-5G (ground/water source) | [NRG Watch non-CVE wifi module](https://www.nrgwatch.nl/products/itho-non-cve-wifi-module) (MQTT) | [`itho_daalderop_wpu_5g.yaml`](examples/itho_daalderop_wpu_5g.yaml) | [`itho_daalderop_wpu_5g.md`](examples/itho_daalderop_wpu_5g.md) |
 
 ---
 
